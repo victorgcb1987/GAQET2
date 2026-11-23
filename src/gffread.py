@@ -90,15 +90,29 @@ def unreadable_features(annotation, lengths=None):
     return removed
 
 
+def escape_attribute_values(description):
+    """Escapes "=" inside attribute values as %3D, as GFF3 requires. Unescaped, AGAT misreads them: EviAnn's
+    "Class==" turned "ID=X;...;Class==" into ID "X,Class", an mRNA without its exons and CDS that gffread
+    then wrote as a separate transcript without CDS. Returns (description, True if something was escaped)."""
+    items = description.split(";")
+    escaped = False
+    for index, item in enumerate(items):
+        key, sep, value = item.partition("=")
+        if sep and "=" in value:
+            items[index] = key + "=" + value.replace("=", "%3D")
+            escaped = True
+    return ";".join(items), escaped
+
+
 def reformat_annotation(config):
-    """Writes the annotation with tab-separated columns, "transcript" features renamed to mRNA and the
-    features gffread cannot read (unknown strand "?", end past the sequence end) removed together with
-    their descendants (listed in {ID}_removed_features.tsv)."""
+    """Writes the annotation with tab-separated columns, "=" inside attribute values escaped (%3D),
+    "transcript" features renamed to mRNA and the features gffread cannot read (unknown strand "?", end
+    past the sequence end) removed together with their descendants (listed in {ID}_removed_features.tsv)."""
     outdir = Path(config["Basedir"]) / "reformatted_annotation"
     annotation = config["Annotation"]
     outfile = outdir / "reformatted_annotation.gff3"
     removed_file = Path(config["Basedir"]) / "{}_removed_features.tsv".format(config["ID"])
-    report = {"transcripts_to_mRNA": [], "outfile": outfile, "removed_outfile": removed_file,
+    report = {"transcripts_to_mRNA": [], "escaped_attributes": 0, "outfile": outfile, "removed_outfile": removed_file,
               "stats": {"Features removed for unknown strand (N)": 0, "Transcripts removed for unknown strand (N)": 0,
                         "Features removed beyond sequence end (N)": 0,
                         "Transcripts removed beyond sequence end (N)": 0}}
@@ -129,6 +143,8 @@ def reformat_annotation(config):
                 if line[2] == "transcript":
                     line[2] = "mRNA"
                     report["transcripts_to_mRNA"].append(description)
+                description, escaped = escape_attribute_values(description)
+                report["escaped_attributes"] += escaped
                 line = "\t".join(line[0:8]) + "\t" + description + "\n"
                 out_fhand.write(line)
     with open(removed_file, "w") as out_fhand:

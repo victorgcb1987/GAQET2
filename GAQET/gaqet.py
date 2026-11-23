@@ -226,6 +226,10 @@ def main():
                  "descendants have been removed ({} transcripts); gffread cannot read them. List: {}\n".format(
                      n_removed, reformatted_annotation["stats"]["Transcripts removed for unknown strand (N)"],
                      reformatted_annotation["removed_outfile"]), log_fhand)
+    if reformatted_annotation["escaped_attributes"]:
+        emit_msg("WARNING: {} features had \"=\" inside an attribute value (e.g. EviAnn \"Class==\"); escaped as %3D "
+                 "(GFF3), otherwise AGAT misreads their ID\n".format(reformatted_annotation["escaped_attributes"]),
+                 log_fhand)
     n_removed = reformatted_annotation["stats"]["Features removed beyond sequence end (N)"]
     if n_removed:
         emit_msg("WARNING: {} features ending past the end of their sequence (e.g. genes across the origin of a "
