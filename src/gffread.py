@@ -167,6 +167,31 @@ EXCLUSION_REASONS = {"no_start": "no START", "no_stop": "no STOP", "in_frame_sto
                      "length_not_multiple_of_3": "CDS length not multiple of 3", "other": "other"}
 
 
+def busco_renamed_fasta(fasta, outdir, config):
+    """The protein FASTA for BUSCO: IDs made unique (suffix _1, _2, ...; gffread writes one record per CDS
+    segment set, so an ID can repeat) and "/" replaced by "_" (BUSCO refuses "/" in headers, e.g. the NCBI
+    chloroplast gene "gene-ycf10/cemA"). Written next to the FASTA (<stem>.renamed.fasta) if not there yet, also
+    when the gffread output is reused."""
+    renamed = outdir / "{}.{}.renamed.fasta".format(Path(config["Assembly"]).stem, "proteins_longest_busco")
+    if renamed.exists():
+        with open(renamed) as fhand:
+            if not any(line.startswith(">") and "/" in line for line in fhand):
+                return renamed
+        # written by an older GAQET with "/" in the IDs: rebuilt
+    tmp = renamed.with_name(renamed.name + ".tmp")
+    with open(fasta) as fhand, open(tmp, "w") as out_fhand:
+        seen = defaultdict(int)
+        for line in fhand:
+            if line.startswith(">"):
+                base_id = line[1:].split()[0].replace("/", "_")
+                seen[base_id] += 1
+                out_fhand.write(">{}_{}\n".format(base_id, seen[base_id]))
+            else:
+                out_fhand.write(line)
+    tmp.rename(renamed)
+    return renamed
+
+
 def run_gffread(config):
     report = {"cds": {"mode": "x", "command": "", "status": "", "outfile": ""},
               "proteins": {"mode": "y", "command": "", "status": "", "outfile": ""},
@@ -202,23 +227,13 @@ def run_gffread(config):
                                                       annotation)
         if outfile.exists():
             msg = "{} sequences already extracted".format(kind)
+            if "busco" in kind:
+                outfile = busco_renamed_fasta(outfile, outdir, config)
         else:
             run_ = subprocess.run(cmd, shell=True, stderr=subprocess.PIPE, stdout=subprocess.DEVNULL)
             if run_.returncode == 0:
                 if "busco" in kind:
-                    outfile_renamed = outdir / "{}.{}.renamed.fasta".format(Path(config["Assembly"]).stem, kind)
-                    with open(outfile) as fhand:
-                        with open(outfile_renamed, "w") as out_fhand:
-                            seen = defaultdict(int)
-                            for line in fhand:
-                                if line.startswith(">"):
-                                    header = line.strip()
-                                    base_id = header[1:].split()[0]
-                                    seen[base_id] += 1
-                                    out_fhand.write(f">{base_id}_{seen[base_id]}\n")
-                                else:
-                                    out_fhand.write(line)
-                    outfile = outfile_renamed
+                    outfile = busco_renamed_fasta(outfile, outdir, config)
                 msg = "GFFread, mode {} run successfully".format(kind)
             else:
                 msg = "GFFread, mode {} Failed: \n {}".format(kind, run_.stderr)

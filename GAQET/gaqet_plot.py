@@ -364,12 +364,14 @@ def match_metrics(key, metrics, available_text):
 
 def default_shares(metrics):
     """Default share (fraction) of each metric: the classes present share the score equally, each class
-    share is split equally among its analyses (roles) and each analysis share among its metrics. So an
-    analysis with several metrics (e.g. homology against several databases, BUSCO with two lineages)
-    counts once in its class, whatever the number of databases or lineages given."""
+    share is split equally among its analyses (roles) and each analysis share among its metrics. Each
+    BUSCO lineage and each homology database counts as an analysis of its own (e.g. two lineages and
+    OMArk completeness: one third of completeness each)."""
     by_class = {}
     for metric in metrics:
-        by_class.setdefault(metric_class(metric), {}).setdefault(metric_role(metric), []).append(metric)
+        role = metric_role(metric)
+        analysis = metric if role in ("busco", "homology") else role
+        by_class.setdefault(metric_class(metric), {}).setdefault(analysis, []).append(metric)
     return {metric: 1 / len(by_class) / len(roles) / len(members)
             for roles in by_class.values() for members in roles.values() for metric in members}
 
@@ -539,12 +541,12 @@ def calculate_class_score(row, shares, error_class):
 
 
 def output_paths(prefix, image_format, measured):
-    """Plot, score table, weights table and breakdown plot: {prefix}_plot.{format}, {prefix}_GAS.tsv,
-    {prefix}_GAS_weights.tsv, {prefix}_GAS_breakdown.{format} (all transcripts) and the same with
-    {prefix}_longest_isoform."""
+    """Plot, score table, weights table, breakdown plot and rank plot: {prefix}_plot.{format},
+    {prefix}_GAS.tsv, {prefix}_GAS_weights.tsv, {prefix}_GAS_breakdown.{format}, {prefix}_GAS_ranks.{format}
+    (all transcripts) and the same with {prefix}_longest_isoform."""
     base = prefix + ("_longest_isoform" if measured == "longest" else "")
     return (Path(base + "_plot." + image_format), Path(base + "_GAS.tsv"), Path(base + "_GAS_weights.tsv"),
-            Path(base + "_GAS_breakdown." + image_format))
+            Path(base + "_GAS_breakdown." + image_format), Path(base + "_GAS_ranks." + image_format))
 
 
 
@@ -638,6 +640,100 @@ def plot_breakdown(df_metrics, shares, out_path, image_format, measured):
     plt.close(fig)
 
 
+RANK_SUM_COLOR = "#4d4d4d"   # neutral: the overall column is not one class
+RANK_TEXT_DARK, RANK_TEXT_LIGHT = "#1a1a1a", "#ffffff"
+
+
+def plot_ranks(df_metrics, shares, out_path, image_format, measured, metric_labels=None):
+    """Rank table: the annotations are ranked by each class sub-score (completeness, precision,
+    accuracy; ties share the best rank) and ordered by the sum of their class ranks (lowest sum on top;
+    equal sums share the position and are listed by GAS). Columns: overall position (rank sum below it),
+    then for each class its sub-score column followed by one column per scored metric of the class
+    (rank among the annotations, value below it). Cells are shaded by rank in the colour of their class:
+    rank 1 the full colour, the last rank almost white. metric_labels: {metric: header} (radar labels)."""
+    metric_labels = metric_labels or {}
+    totals = class_shares(shares)
+    classes = [c for c in CLASSES if totals.get(c, 0) > 0]
+    data = df_metrics.copy()
+    rank_keys = []
+    for c in classes:
+        data["__Rank_{}__".format(c)] = pd.to_numeric(data["__Class_{}__".format(c)], errors="coerce").rank(
+            ascending=False, method="dense")
+        rank_keys.append("__Rank_{}__".format(c))
+    # dense ranks (1, 1, 2, ...): no rank is skipped after a tie. An annotation without a class
+    # sub-score gets the rank after the last one in that class
+    data["__RankSum__"] = data[rank_keys].apply(lambda r: r.fillna(r.max() + 1 if r.notna().any() else 1)).sum(axis=1)
+    ranked = data.sort_values(by=["__RankSum__", "__Score__"], ascending=[True, False]).reset_index(drop=True)
+    n = len(ranked)
+    # (header, values, ranks, value format, colour, is a metric column, x position)
+    group_gap = 0.25
+    columns = [("Overall\n(sum of class ranks)", ranked["__RankSum__"],
+                ranked["__RankSum__"].rank(ascending=True, method="dense"), "sum {:.0f}", RANK_SUM_COLOR, False, 0.0)]
+    x = 1.0
+    for c in classes:
+        x += group_gap
+        columns.append(("{}\n({:.1f}% of GAS)".format(CLASS_LABELS[c], totals[c] * 100),
+                        pd.to_numeric(ranked["__Class_{}__".format(c)], errors="coerce"),
+                        ranked["__Rank_{}__".format(c)], "{:.2f}", CLASS_COLORS[c], False, x))
+        x += 1.0
+        for metric in [m for m in shares if metric_class(m) == c]:
+            values = pd.to_numeric(ranked[metric], errors="coerce")
+            header = metric_labels.get(metric) or metric_column_name(metric).replace(" (%)", "")
+            columns.append(("{}\n({:.1f}%)".format(header, shares[metric] * 100), values,
+                            values.rank(ascending=False, method="dense"), "{:.2f}",
+                            CLASS_COLORS[c], True, x))
+            x += 1.0
+    width = x
+    small = n > 40
+    fig, ax = plt.subplots(figsize=(2.4 + 1.3 * width, max(3.5, (0.32 if small else 0.55) * n + 2.6)))
+    for header, scores, ranks, value_format, color, is_metric, col in columns:
+        last = ranks.max() if ranks.notna().any() else 1   # shading runs from rank 1 to the column's last rank
+        for row in range(n):
+            score, rank = scores.iloc[row], ranks.iloc[row]
+            if pd.isna(score):
+                fill, text, label = "#eeeeee", RANK_TEXT_DARK, "NA"
+            else:
+                fade = 0.85 * (rank - 1) / (last - 1) if last > 1 else 0.0
+                fill = _mix(color, "#ffffff", fade)
+                # white text only on fills dark enough for it (WCAG relative luminance)
+                rgb = np.array(matplotlib.colors.to_rgb(fill))
+                linear = np.where(rgb <= 0.03928, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+                text = RANK_TEXT_LIGHT if linear @ [0.2126, 0.7152, 0.0722] < 0.18 else RANK_TEXT_DARK
+                label = None
+            ax.add_patch(Rectangle((col, row), 1, 1, facecolor=fill, edgecolor="white",
+                                                      linewidth=2))
+            if label:
+                ax.text(col + 0.5, row + 0.5, label, ha="center", va="center", color=text, fontsize=9)
+            elif small:
+                ax.text(col + 0.5, row + 0.5, "{:d}  ({})".format(int(rank), value_format.format(score)),
+                        ha="center", va="center", color=text, fontsize=7)
+            else:
+                ax.text(col + 0.5, row + 0.42, "{:d}".format(int(rank)), ha="center", va="center", color=text,
+                        fontsize=11 if is_metric else 13, fontweight="bold")
+                ax.text(col + 0.5, row + 0.78, value_format.format(score), ha="center", va="center", color=text,
+                        fontsize=7 if is_metric else 8)
+    ax.set_xlim(0, width)
+    ax.set_ylim(n, 0)
+    ax.set_xticks([column[6] + 0.5 for column in columns])
+    ax.set_xticklabels([column[0] for column in columns])
+    for tick, column in zip(ax.get_xticklabels(), columns):
+        tick.set_fontsize(8 if column[5] else 11)
+        tick.set_fontweight("normal" if column[5] else "bold")
+    ax.xaxis.tick_top()
+    ax.set_yticks([row + 0.5 for row in range(n)])
+    ax.set_yticklabels(ranked["Species"], fontsize=8 if small else 11)
+    ax.tick_params(length=0)
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+    ax.set_title("Rank by class sub-score and by metric (value below the rank; metric share of the GAS in its "
+                 "header), ordered by the sum of the class ranks\n"
+                 "Model-quality metrics measured on: {}".format("longest isoform of each gene" if measured == "longest" else "all transcripts"),
+                 fontweight="bold", pad=12, fontsize=12, loc="left")
+    fig.tight_layout()
+    fig.savefig(out_path, format=image_format, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+
 def automatic_radial_min(values):
     """Centre of the radar: the lowest plotted value minus 10 (rounded down), not below 0."""
     values = pd.to_numeric(pd.Series(values), errors="coerce").dropna()
@@ -698,8 +794,8 @@ def make_plot(df, arguments, measured, measured_column="Transcript_Models (N)", 
     if check_only is True:
         with open(os.devnull, "w") as devnull, contextlib.redirect_stdout(devnull):
             return make_plot(df, arguments, measured, measured_column, check_only="silenced")
-    plot_path, table_path, weights_path, breakdown_path = output_paths(arguments["prefix"], arguments["format"],
-                                                                       measured)
+    plot_path, table_path, weights_path, breakdown_path, ranks_path = output_paths(
+        arguments["prefix"], arguments["format"], measured)
     plot_path.parent.mkdir(parents=True, exist_ok=True)
     print("\n#### Model-quality metrics measured on: {}".format(
         "the longest isoform of each gene" if measured == "longest" else "all transcripts"))
@@ -1005,6 +1101,8 @@ def make_plot(df, arguments, measured, measured_column="Transcript_Models (N)", 
                       weights_path)
 
     plot_breakdown(df_metrics, shares, breakdown_path, arguments["format"], measured)
+    plot_ranks(df_metrics, shares, ranks_path, arguments["format"], measured,
+               metric_labels=dict(zip(metrics, metrics_labels)))
 
     df_metrics = df_metrics.sort_values(by="__Score__", ascending=True).reset_index(drop=True)
 
@@ -1303,8 +1401,8 @@ def make_plot(df, arguments, measured, measured_column="Transcript_Models (N)", 
         pad_inches=0.5
     )
     plt.close(fig)
-    print("Plot: {}\nBreakdown plot: {}\nScore table: {}\nWeights table: {}".format(
-        plot_path, breakdown_path, table_path, weights_path))
+    print("Plot: {}\nBreakdown plot: {}\nRank plot: {}\nScore table: {}\nWeights table: {}".format(
+        plot_path, breakdown_path, ranks_path, table_path, weights_path))
 
 if __name__ == "__main__":
     main()

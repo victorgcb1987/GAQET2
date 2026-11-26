@@ -359,6 +359,7 @@ Outputs, for `-p {prefix} -f {format}` (e.g. `-p Athaliana` gives `Athaliana_plo
 | `{prefix}_GAS.tsv`, `{prefix}_longest_isoform_GAS.tsv` | Score tables: one row per annotation, sorted by GAS |
 | `{prefix}_GAS_weights.tsv`, `{prefix}_longest_isoform_GAS_weights.tsv` | Weights tables: one row per metric |
 | `{prefix}_GAS_breakdown.{format}`, `{prefix}_longest_isoform_GAS_breakdown.{format}` | GAS breakdown: one horizontal bar per annotation, sorted by GAS, split into the points given by each class (class share × sub-score), with the sub-score inside each segment and the GAS at the end |
+| `{prefix}_GAS_ranks.{format}`, `{prefix}_longest_isoform_GAS_ranks.{format}` | Rank table: each annotation is ranked by each class sub-score (Completeness, Precision, Accuracy; ties share the best rank), and the annotations are ordered by the sum of their three class ranks (lowest sum first; equal sums share the position and are listed by GAS). First column: overall position with the rank sum below it; then, for each class, a column with the class rank and sub-score, followed by one column per scored metric of the class with the rank of the annotation by that metric and its value below it (the metric's share of the GAS in the header). Ranks use the unrounded values, so two values shown equal (e.g. 100.00) can have different ranks; ranks are dense (1, 1, 2, ...: no rank is skipped after a tie). Cells are shaded by rank in the colour of the class (rank 1 darkest). The rank sum does not use the class shares (each class counts the same) |
 
 Columns of the score tables:
 
@@ -394,9 +395,9 @@ mean of its metrics):
 
 By default the three classes have the same share (33.33% each), split equally among the analyses of each class and
 then among the metrics of each analysis, so the GAS is the mean of the three sub-scores and no class or analysis weighs
-more because it has more metrics: homology counts once in the precision class whatever the number of databases
-given (e.g. Swiss-Prot and TrEMBL 4.17% each, or one database 8.33%), and BUSCO counts once whatever the number of
-lineages. `--weights` and
+more because it has more metrics. Each BUSCO lineage and each homology database counts as an analysis of its own:
+with two BUSCO lineages and OMArk, each of the three completeness metrics has 11.11%; with Swiss-Prot and TrEMBL,
+each of the five precision metrics (OMArk consistency, DeTEnGA, the two databases, PSAURON) has 6.67%. `--weights` and
 `--exclude` also accept the class names. A metric whose analysis was not run in any annotation of the input (or a
 column missing from older GAQET outputs) is drawn empty and left out of the score; the shares of the other metrics are
 rescaled (a class with no metric left is dropped and the other classes share the score). A value missing in only some
