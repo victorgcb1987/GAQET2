@@ -153,7 +153,9 @@ def get_arguments():
     yaml["ID"] = "_".join(yaml["ID"].split())
     binary = sys.argv[0]
     command_used = f"{binary} -i {parser.yaml} -s {yaml['ID']} "
-    command_used += f"-t {yaml['OMARK_taxid']} "
+    # OMARK_taxid is only required when OMArk is run (YAML check); without it the logged command has no -t
+    if yaml.get("OMARK_taxid"):
+        command_used += f"-t {yaml['OMARK_taxid']} "
     command_used += f"-g {yaml['Assembly']} "
     command_used += f"-a {yaml['Annotation']} "
     command_used += f"-o {yaml['Basedir']}"
@@ -472,7 +474,7 @@ def main():
         out_fhand.write("{}\n".format("\t".join(header)))
         # names and md5 of the files given by the user, not of the intermediate files made by GAQET
         original_assembly, original_annotation = original_inputs
-        row = [arguments["ID"], str(arguments["OMARK_taxid"]), original_assembly.name, original_annotation.name,
+        row = [arguments["ID"], str(arguments.get("OMARK_taxid") or "NA"), original_assembly.name, original_annotation.name,
                md5_of(original_assembly), md5_of(original_annotation)]
         row += [str(value) for stats, value in results.items()]
         out_fhand.write("{}\n".format("\t".join(row)))

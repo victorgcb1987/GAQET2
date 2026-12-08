@@ -37,7 +37,7 @@ def parse_arguments():
     help_prefix = ("Prefix of the output files (it can include a directory). Two plots and two tables are "
                    "written, with the model-quality metrics measured on all transcripts and on the longest "
                    "isoform of each gene: {prefix}_plot.{format}, {prefix}_longest_isoform_plot.{format}, "
-                   "{prefix}_GAS.tsv and {prefix}_longest_isoform_GAS.tsv. Default: GAQET")
+                   "{prefix}_CAP.tsv and {prefix}_longest_isoform_CAP.tsv. Default: GAQET")
     parser.add_argument("--prefix", "-p", type=str,
                         help=help_prefix, default="GAQET")
 
@@ -45,22 +45,22 @@ def parse_arguments():
     parser.add_argument("--format", "-f", type=str, choices=("png", "jpeg", "svg"),
                         help=help_format, default="png")
     
-    help_weights = ("Share (percentage) of the Global Annotation Score given to metrics, as key=percentage "
+    help_weights = ("Share (percentage) of the CAP score given to metrics, as key=percentage "
                     "separated by commas (e.g. completeness=40 or busco=40,omark=10). A class key "
-                    "(completeness, precision, accuracy) or a role key (homology, busco, omark_completeness, "
+                    "(completeness, accuracy, precision) or a role key (homology, busco, omark_completeness, "
                     "omark (consistency), psauron, detenga, agat, introns, omark_fragments) sets the total share of those metrics, split among them as the "
                     "default shares (by analysis). "
                     "Any other key is matched as a substring of one metric name (e.g. swissprot=15, "
                     "embryophyta=20). The remaining percentage is split among the metrics not mentioned in "
                     "proportion to their default shares. Default: the three classes have the same share "
-                    "(the GAS is the mean of the completeness, precision and accuracy sub-scores), "
+                    "(the CAP score is the mean of the completeness, accuracy and precision sub-scores), "
                     "split equally among the analyses of each class (an analysis with several metrics, e.g. "
                     "homology against several databases, counts once)")
     parser.add_argument("--weights", "-w", type=str,
                         help=help_weights, default="")
 
     help_exclude = ("Comma separated keys (same matching as --weights) of metrics to leave out of "
-                    "the Global Annotation Score. They are still drawn in the plot")
+                    "the CAP score. They are still drawn in the plot")
     parser.add_argument("--exclude", "-e", type=str,
                         help=help_exclude, default="")
 
@@ -119,9 +119,9 @@ MODEL_DESCRIPTORS = (("gene_models", "Gene Models"), ("transcript_models", "Tran
 ROLES = ("homology", "busco", "omark_completeness", "omark", "psauron", "detenga", "agat", "introns",
          "omark_fragments")
 
-# The GAS is the mean of three sub-scores, one per class of error, each the mean of its metrics
+# The CAP score is the mean of three sub-scores, one per class of error, each the mean of its metrics
 # (by default each class has 1/3 of the score, split equally among its metrics)
-CLASSES = ("completeness", "precision", "accuracy")
+CLASSES = ("completeness", "accuracy", "precision")   # order of the CAP acronym
 CLASS_LABELS = {"completeness": "Completeness", "precision": "Precision", "accuracy": "Accuracy"}
 # Okabe-Ito blue, vermilion and bluish green: colour-blind safe and distinct in grayscale (checked with
 # the dataviz palette validator, all pairs)
@@ -300,7 +300,7 @@ def metric_role(metric):
 
 
 def metric_class(metric):
-    """Class of error (completeness, precision, accuracy) a metric measures."""
+    """Class of error (completeness, accuracy, precision) a metric measures."""
     return ROLE_CLASS.get(metric_role(metric))
 
 
@@ -344,7 +344,7 @@ def parse_weights(text):
 
 
 def match_metrics(key, metrics, available_text):
-    """Metrics selected by a class name (completeness, precision, accuracy), a role name
+    """Metrics selected by a class name (completeness, accuracy, precision), a role name
     (busco, omark...) or a substring of a metric name."""
     nkey = normalize_key(key)
     if nkey in CLASS_KEYS:
@@ -379,10 +379,10 @@ def default_shares(metrics):
 def resolve_shares(metrics, share_spec=None, exclude=None):
     """Share of the global annotation score (fraction, adding up to 1) of each scored metric.
 
-    GAS = sum(share_i * metric_i). By default the classes (completeness, precision, accuracy)
+    CAP = sum(share_i * metric_i). By default the classes (completeness, accuracy, precision)
     have the same share and each class share is split equally among its metrics (default_shares),
-    so the GAS is the mean of the three class sub-scores.
-    share_spec: [(key, percentage)]. A class key (completeness, precision, accuracy) or a role
+    so the CAP score is the mean of the three class sub-scores.
+    share_spec: [(key, percentage)]. A class key (completeness, accuracy, precision) or a role
     key (busco, omark, psauron, detenga, agat, introns, homology) sets the total share of those
     metrics, split equally among them. Any other key is matched as a substring of one metric name
     and sets the share of that metric alone. The remaining percentage is split among the metrics
@@ -448,7 +448,7 @@ def print_share_table(metrics, shares, missing_analises):
                                                     metric_role(metric), share, status))
     totals = class_shares(shares)
     lines.append("Classes: " + ", ".join("{} {:.2f}%".format(c, totals.get(c, 0.0) * 100) for c in CLASSES))
-    print("Global Annotation Score, share of each metric:\n" + "\n".join(lines))
+    print("CAP score, share of each metric:\n" + "\n".join(lines))
 
 
 MEASURED_LABELS = {"all": "all_transcripts", "longest": "longest_isoform"}
@@ -477,9 +477,9 @@ def measured_on_label(metric, measured):
 
 def write_score_table(df_metrics, df, metrics, shares, missing_analises, measured, measured_column, out_path,
                       weights_path):
-    """Score table, one row per annotation (sorted by GAS): GAS, rank, number of measured transcripts
-    and, for every metric whose analysis was run, its value (%) and its points in the GAS
-    (share x value; the points of an annotation add up to its GAS; 0 for excluded metrics).
+    """Score table, one row per annotation (sorted by CAP score): CAP, rank, number of measured transcripts
+    and, for every metric whose analysis was run, its value (%) and its points in the CAP score
+    (share x value; the points of an annotation add up to its CAP score; 0 for excluded metrics).
 
     Weights table, one row per metric: role, transcripts it is measured on, share (%) and status
     (scored, excluded, analysis missing). Shares are the same for every annotation."""
@@ -487,8 +487,8 @@ def write_score_table(df_metrics, df, metrics, shares, missing_analises, measure
     reported = [metric for metric in metrics if status[metric][1] != "analysis missing"]
     measured_n = dict(zip(df["Species"], df[measured_column])) if measured_column in df.columns else {}
     totals = class_shares(shares)
-    header = ["Species", "Measured_transcripts", "Measured_transcripts_N", "GAS", "GAS_rank"]
-    # class sub-scores, with the share of the GAS of each class in the column name
+    header = ["Species", "Measured_transcripts", "Measured_transcripts_N", "CAP", "CAP_rank"]
+    # class sub-scores, with the share of the CAP score of each class in the column name
     header += ["{} score (share {:.2f}%)".format(CLASS_LABELS[c], totals.get(c, 0.0) * 100) for c in CLASSES]
     for metric in reported:
         name = metric_column_name(metric)
@@ -518,12 +518,12 @@ def write_score_table(df_metrics, df, metrics, shares, missing_analises, measure
 
 
 def calculate_weighted_score(row, shares):
-    """Global Annotation Score (0-100): sum of share * metric value over the scored metrics."""
+    """CAP score (0-100): sum of share * metric value over the scored metrics."""
     return sum(row[metric] * share for metric, share in shares.items())
 
 
 def class_shares(shares):
-    """Share (fraction) of the GAS of each class: the sum of the shares of its scored metrics."""
+    """Share (fraction) of the CAP score of each class: the sum of the shares of its scored metrics."""
     totals = {}
     for metric, share in shares.items():
         totals[metric_class(metric)] = totals.get(metric_class(metric), 0.0) + share
@@ -532,7 +532,7 @@ def class_shares(shares):
 
 def calculate_class_score(row, shares, error_class):
     """Sub-score of one class (0-100): share-weighted mean of its scored metrics (NaN if none).
-    GAS = sum over classes of class share * class sub-score."""
+    CAP = sum over classes of class share * class sub-score."""
     members = {metric: share for metric, share in shares.items() if metric_class(metric) == error_class}
     total = sum(members.values())
     if not total:
@@ -542,11 +542,11 @@ def calculate_class_score(row, shares, error_class):
 
 def output_paths(prefix, image_format, measured):
     """Plot, score table, weights table, breakdown plot and rank plot: {prefix}_plot.{format},
-    {prefix}_GAS.tsv, {prefix}_GAS_weights.tsv, {prefix}_GAS_breakdown.{format}, {prefix}_GAS_ranks.{format}
+    {prefix}_CAP.tsv, {prefix}_CAP_weights.tsv, {prefix}_CAP_breakdown.{format}, {prefix}_CAP_ranks.{format}
     (all transcripts) and the same with {prefix}_longest_isoform."""
     base = prefix + ("_longest_isoform" if measured == "longest" else "")
-    return (Path(base + "_plot." + image_format), Path(base + "_GAS.tsv"), Path(base + "_GAS_weights.tsv"),
-            Path(base + "_GAS_breakdown." + image_format), Path(base + "_GAS_ranks." + image_format))
+    return (Path(base + "_plot." + image_format), Path(base + "_CAP.tsv"), Path(base + "_CAP_weights.tsv"),
+            Path(base + "_CAP_breakdown." + image_format), Path(base + "_CAP_ranks." + image_format))
 
 
 
@@ -605,37 +605,38 @@ def push_axis_labels_out(fig, axis_label_groups, obstacles, step=6, max_steps=30
                 dx * (n_steps + 1), dy * (n_steps + 1), fig.dpi_scale_trans))
 
 def plot_breakdown(df_metrics, shares, out_path, image_format, measured):
-    """GAS breakdown: one horizontal bar per annotation (sorted by GAS), split into the points each class
-    gives (class share x class sub-score); the sub-score is written inside its segment and the GAS at the end."""
+    """CAP breakdown: one panel for the CAP score and one per class (completeness, accuracy, precision), side by
+    side and sharing the rows (annotations, sorted by CAP score). In every panel the bars start at 0 on the same
+    0-100 scale, so each class can be compared between annotations; the value is written at the end of each bar.
+    Panel titles give the share of the CAP score of each class."""
     totals = class_shares(shares)
     classes = [c for c in CLASSES if totals.get(c, 0) > 0]
     ranked = df_metrics.sort_values(by="__Score__", ascending=True).reset_index(drop=True)
     n = len(ranked)
-    fig, ax = plt.subplots(figsize=(14, max(3.0, 0.45 * n + 1.8)))
-    left = np.zeros(n)
-    for error_class in classes:
-        scores = ranked["__Class_{}__".format(error_class)].fillna(0.0).to_numpy()
-        points = scores * totals[error_class]
-        ax.barh(range(n), points, left=left, color=CLASS_COLORS[error_class], edgecolor="white",
-                label="{} ({:.1f}% of GAS)".format(CLASS_LABELS[error_class], totals[error_class] * 100))
-        for i, (start, width, score) in enumerate(zip(left, points, scores)):
-            if width >= 6:
-                ax.text(start + width / 2, i, "{:.1f}".format(score), ha="center", va="center",
-                        color="white", fontsize=9 if n > 40 else 11, fontweight="bold")
-        left += points
-    for i, gas in enumerate(ranked["__Score__"]):
-        ax.text(gas + 0.8, i, "{:.1f}".format(gas), va="center", fontsize=9 if n > 40 else 11)
-    ax.set_yticks(range(n))
-    ax.set_yticklabels(ranked["Species"], fontsize=8 if n > 40 else 11)
-    ax.set_xlim(0, 108)
-    ax.set_ylim(-0.6, n - 0.4)
-    ax.set_xlabel("Global Annotation Score (points from each class; class sub-score inside each segment)")
-    ax.set_title("GAS breakdown, model-quality metrics measured on: {}".format(
-        "longest isoform of each gene" if measured == "longest" else "all transcripts"), fontweight="bold",
-        pad=30)
-    ax.spines[["top", "right"]].set_visible(False)
-    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=len(classes), frameon=False)
-    fig.tight_layout()
+    panels = [("__Score__", "CAP score", RANK_SUM_COLOR)] + [
+        ("__Class_{}__".format(c), "{}\n({:.1f}% of CAP)".format(CLASS_LABELS[c], totals[c] * 100), CLASS_COLORS[c])
+        for c in classes]
+    font = 8 if n > 40 else 10
+    fig, axes = plt.subplots(1, len(panels), figsize=(3.6 * len(panels) + 2.5, max(3.0, 0.4 * n + 1.8)),
+                             sharey=True, layout="constrained")
+    for ax, (column, title, color) in zip(axes, panels):
+        values = ranked[column].fillna(0.0).to_numpy()
+        ax.barh(range(n), values, color=color, height=0.7, edgecolor="none")
+        for i, value in enumerate(values):
+            ax.text(value + 1.5, i, "{:.1f}".format(value), va="center", fontsize=font, color="#222222")
+        ax.set_xlim(0, 118)
+        ax.set_xticks([0, 25, 50, 75, 100])
+        ax.set_title(title, fontweight="bold", color=color, fontsize=11)
+        ax.xaxis.grid(True, color="#e0e0e0", linewidth=0.6)
+        ax.set_axisbelow(True)
+        ax.spines[["top", "right"]].set_visible(False)
+        ax.tick_params(axis="y", length=0)
+    axes[0].set_yticks(range(n))
+    axes[0].set_yticklabels(ranked["Species"], fontsize=8 if n > 40 else 11)
+    axes[0].set_ylim(-0.6, n - 0.4)
+    fig.supxlabel("Score (0-100; CAP score = sum of class share x class sub-score)", fontsize=10)
+    fig.suptitle("CAP breakdown, model-quality metrics measured on: {}".format(
+        "longest isoform of each gene" if measured == "longest" else "all transcripts"), fontweight="bold")
     fig.savefig(out_path, format=image_format, dpi=300, bbox_inches="tight")
     plt.close(fig)
 
@@ -647,7 +648,7 @@ RANK_TEXT_DARK, RANK_TEXT_LIGHT = "#1a1a1a", "#ffffff"
 def plot_ranks(df_metrics, shares, out_path, image_format, measured, metric_labels=None):
     """Rank table: the annotations are ranked by each class sub-score (completeness, precision,
     accuracy; ties share the best rank) and ordered by the sum of their class ranks (lowest sum on top;
-    equal sums share the position and are listed by GAS). Columns: overall position (rank sum below it),
+    equal sums share the position and are listed by CAP score). Columns: overall position (rank sum below it),
     then for each class its sub-score column followed by one column per scored metric of the class
     (rank among the annotations, value below it). Cells are shaded by rank in the colour of their class:
     rank 1 the full colour, the last rank almost white. metric_labels: {metric: header} (radar labels)."""
@@ -672,7 +673,7 @@ def plot_ranks(df_metrics, shares, out_path, image_format, measured, metric_labe
     x = 1.0
     for c in classes:
         x += group_gap
-        columns.append(("{}\n({:.1f}% of GAS)".format(CLASS_LABELS[c], totals[c] * 100),
+        columns.append(("{}\n({:.1f}% of CAP)".format(CLASS_LABELS[c], totals[c] * 100),
                         pd.to_numeric(ranked["__Class_{}__".format(c)], errors="coerce"),
                         ranked["__Rank_{}__".format(c)], "{:.2f}", CLASS_COLORS[c], False, x))
         x += 1.0
@@ -725,7 +726,7 @@ def plot_ranks(df_metrics, shares, out_path, image_format, measured, metric_labe
     ax.tick_params(length=0)
     for spine in ax.spines.values():
         spine.set_visible(False)
-    ax.set_title("Rank by class sub-score and by metric (value below the rank; metric share of the GAS in its "
+    ax.set_title("Rank by class sub-score and by metric (value below the rank; metric share of the CAP score in its "
                  "header), ordered by the sum of the class ranks\n"
                  "Model-quality metrics measured on: {}".format("longest isoform of each gene" if measured == "longest" else "all transcripts"),
                  fontweight="bold", pad=12, fontsize=12, loc="left")
@@ -963,20 +964,21 @@ def make_plot(df, arguments, measured, measured_column="Transcript_Models (N)", 
         print("\033[31mWARNING: more than 2 Homology analyses found, showing only the first 2 columns\033[0m")
         proteins_with_cols = proteins_with_cols[0:2]
 
-    # Axes grouped by class: completeness, precision, accuracy (one shaded sector per class)
+    # Axes grouped by class in the order of the CAP acronym: completeness, accuracy, precision (one shaded
+    # sector per class)
     metrics = (
         [f"BUSCO_C_{bt}" for bt in busco_types] + [OMARK_COMPLETENESS_METRIC] +
         [
-            "Proteins fitting their Taxonomic rank (OMARK)",
-            "Proteins with non-TE Pfam domains and no TE mRNA signal (DeTEnGA)",
+            OMARK_FRAGMENTS_METRIC,
+            INTRON_METRIC,
+            # axes without an outer bar of their own (START/STOP, PSAURON, homology) kept together
+            "No start/stop codon errors (AGAT)",
+            "Transcripts Flagged as coding sequences (PSAURON)",
         ] +
-        # axes without an outer bar of their own (homology, PSAURON, START/STOP) kept together
         proteins_with_cols +
         [
-            "Transcripts Flagged as coding sequences (PSAURON)",
-            "No start/stop codon errors (AGAT)",
-            INTRON_METRIC,
-            OMARK_FRAGMENTS_METRIC,
+            "Proteins fitting their Taxonomic rank (OMARK)",
+            "Proteins with non-TE Pfam domains and no TE mRNA signal (DeTEnGA)",
         ]
     )
 
@@ -1082,7 +1084,7 @@ def make_plot(df, arguments, measured, measured_column="Transcript_Models (N)", 
 
 
 
-    # Global Annotation Score: equal share per metric unless --weights/--exclude are given
+    # CAP score: equal share per metric unless --weights/--exclude are given
     try:
         shares = resolve_shares(get_available_metrics(metrics, missing_analises),
                                 parse_weights(arguments["weights"]), arguments["exclude"])
@@ -1130,7 +1132,7 @@ def make_plot(df, arguments, measured, measured_column="Transcript_Models (N)", 
         # thin light-gray separator in the middle of the gap before the class
         separator = bar_angles[members[0]]
         ax.plot([separator, separator], [0, 100], color="#bdbdbd", linewidth=1.0, linestyle=(0, (4, 3)), zorder=1)
-        label = ax.text((start + end) / 2, 50, "{}\n{:.1f}% of GAS".format(CLASS_LABELS[error_class],
+        label = ax.text((start + end) / 2, 50, "{}\n{:.1f}% of CAP".format(CLASS_LABELS[error_class],
                                                                            totals.get(error_class, 0.0) * 100),
                         ha="center", va="center", fontsize=20, fontweight="bold", color=CLASS_COLORS[error_class],
                         alpha=0.85, zorder=5)
@@ -1349,7 +1351,7 @@ def make_plot(df, arguments, measured, measured_column="Transcript_Models (N)", 
         return Rectangle((0, 0), 1, 1, facecolor="none", edgecolor="none", label=" ")
     metric_handles = (left + [blank() for _ in range(rows - len(left))] +
                       right + [blank() for _ in range(rows - len(right))])
-    # Annotation legend: "<annotation> (GAS)", ranked by GAS (class sub-scores are in the breakdown plot);
+    # Annotation legend: "<annotation> (CAP)", ranked by CAP score (class sub-scores are in the breakdown plot);
     # two columns from ANNOTATION_LEGEND_ROWS annotations on, read down the first column first
     area_map = dict(zip(df_metrics["Species"], df_metrics["__Score__"]))
     ranked = df_metrics.sort_values(by="__Score__", ascending=False)["Species"].tolist()
@@ -1371,14 +1373,14 @@ def make_plot(df, arguments, measured, measured_column="Transcript_Models (N)", 
     to_fig = fig.transFigure.inverted()
     radar_box = ax.get_tightbbox(renderer).transformed(to_fig)
     legend_x = radar_box.x1 + 0.02
-    legend1 = fig.legend(handles=metric_handles, title="Descriptors (outer bars)\nNOT used in the GAS",
+    legend1 = fig.legend(handles=metric_handles, title="Descriptors (outer bars)\nNOT used in the CAP score",
                          loc='upper left', bbox_to_anchor=(legend_x, 1.0), fontsize=26, frameon=False, ncol=2,
                          columnspacing=2.5, title_fontproperties={'size': 30, 'weight': 'bold'}, alignment='left')
     for text in legend1.get_texts():
         if text.get_text() in header_labels:
             text.set_fontweight("bold")
             text.set_color("#333333")
-    legend2 = fig.legend(handles=annotation_handles, title="Annotations (GAS)", loc='upper left',
+    legend2 = fig.legend(handles=annotation_handles, title="Annotations (CAP)", loc='upper left',
                          bbox_to_anchor=(legend_x, 1.0), fontsize=26, frameon=False, ncol=annotation_columns,
                          columnspacing=2.5, title_fontproperties={'size': 30, 'weight': 'bold'}, alignment='left')
     # the two legends stacked (gap between them) and the block centred on the radar height

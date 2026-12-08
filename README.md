@@ -297,7 +297,7 @@ Detection of Transposable Elements as Genes on Annotations (DeTEnGA) is an in-ho
  |P0M0|Transcripts without Pfam domains (InterProScan) and non-TE mRNA|
  |Not_analyzed|Transcripts that could not be classified: with_Ns (mRNA with Ns, not given to TEsorter), longer_than_100kb (mRNA of 100 kb or more, not given to TEsorter) and invalid_CDS (no START, no STOP or an in-frame STOP, protein not extracted)|
 
-All these classes are coding transcripts and add up to T. TEsorter is also given the mRNAs without CDS (annotated as gene models but without protein): those with a TE signal are TE contamination of the annotation too, but they have no protein to classify, so they are reported apart, in the columns `DeTEnGA mRNAs without CDS with TE signal (N)` and `DeTEnGA mRNAs without CDS with TE signal (% of mRNAs)` (over every mRNA), with the status `ncMte` in `{species}_TE_summary.csv`. They are not in the GAS (the DeTEnGA metric is PcpM0 over the coding transcripts) but they are in the "Transposon related Transcripts" bar of GAQET_PLOT. Outputs of earlier versions counted them as P0Mte, so their classes could add up to more than 100% in annotations with mRNAs without CDS.
+All these classes are coding transcripts and add up to T. TEsorter is also given the mRNAs without CDS (annotated as gene models but without protein): those with a TE signal are TE contamination of the annotation too, but they have no protein to classify, so they are reported apart, in the columns `DeTEnGA mRNAs without CDS with TE signal (N)` and `DeTEnGA mRNAs without CDS with TE signal (% of mRNAs)` (over every mRNA), with the status `ncMte` in `{species}_TE_summary.csv`. They are not in the CAP score (the DeTEnGA metric is PcpM0 over the coding transcripts) but they are in the "Transposon related Transcripts" bar of GAQET_PLOT. Outputs of earlier versions counted them as P0Mte, so their classes could add up to more than 100% in annotations with mRNAs without CDS.
  
  [🔝 Back to Table of Contents](#table-of-contents)
 
@@ -346,20 +346,20 @@ GAQET_PLOT -i {input_tsv} -p {prefix} -f {png|jpeg|svg}
 | -p, --prefix | Prefix of the output files, it can include a directory (default `GAQET`). Two plots and two score tables are written (see below) |
 | -f, --format | Image format of the plots: `png` (default), `jpeg` or `svg` |
 | -r, --radial_min | Value (%) at the centre of the radar plot. Default: the lowest plotted value minus 10 (rounded down, 0 at least), so differences between annotations are visible and no value is clipped. With a manual value, values below it are drawn at the centre. `0` gives the full 0-100% axis |
-| -w, --weights | Share (%) of the score given to metrics, `key=percentage` separated by commas (e.g. `completeness=40` or `busco=40,omark=10`). A class key (`completeness`, `precision`, `accuracy`; `false_positives` is accepted as the former name of `precision`) or a role key (`homology`, `busco`, `omark_completeness`, `omark` (consistency only), `psauron`, `detenga`, `agat`, `introns`, `omark_fragments`) sets the total share of those metrics, split among them as the default shares (by analysis); any other key is matched as a substring of one metric name (e.g. `swissprot=15`). The rest is split among the metrics not mentioned in proportion to their default shares. Default: each class 33.33%, split equally among its analyses and then among the metrics of each analysis |
+| -w, --weights | Share (%) of the score given to metrics, `key=percentage` separated by commas (e.g. `completeness=40` or `busco=40,omark=10`). A class key (`completeness`, `accuracy`, `precision`; `false_positives` is accepted as the former name of `precision`) or a role key (`homology`, `busco`, `omark_completeness`, `omark` (consistency only), `psauron`, `detenga`, `agat`, `introns`, `omark_fragments`) sets the total share of those metrics, split among them as the default shares (by analysis); any other key is matched as a substring of one metric name (e.g. `swissprot=15`). The rest is split among the metrics not mentioned in proportion to their default shares. Default: each class 33.33%, split equally among its analyses and then among the metrics of each analysis |
 | -e, --exclude | Keys (same matching as `--weights`) of metrics left out of the score. They are still drawn |
 | --fill_missing_with_zero | When some annotations lack a value that the other annotations have, score it as 0 and go on (behaviour of earlier versions; annotations without longest-isoform columns then make the longest-isoform score be skipped). By default GAQET_PLOT lists the missing values (metric and annotations) and stops before writing any output |
 
-Outputs, for `-p {prefix} -f {format}` (e.g. `-p Athaliana` gives `Athaliana_plot.png`, `Athaliana_longest_isoform_plot.png`, `Athaliana_GAS.tsv` and `Athaliana_longest_isoform_GAS.tsv`):
+Outputs, for `-p {prefix} -f {format}` (e.g. `-p Athaliana` gives `Athaliana_plot.png`, `Athaliana_longest_isoform_plot.png`, `Athaliana_CAP.tsv` and `Athaliana_longest_isoform_CAP.tsv`):
 
 | File | Content |
 |---|---|
 | `{prefix}_plot.{format}` | GAQET plot, model-quality metrics measured on every transcript |
 | `{prefix}_longest_isoform_plot.{format}` | GAQET plot, model-quality metrics measured on the longest isoform of each gene |
-| `{prefix}_GAS.tsv`, `{prefix}_longest_isoform_GAS.tsv` | Score tables: one row per annotation, sorted by GAS |
-| `{prefix}_GAS_weights.tsv`, `{prefix}_longest_isoform_GAS_weights.tsv` | Weights tables: one row per metric |
-| `{prefix}_GAS_breakdown.{format}`, `{prefix}_longest_isoform_GAS_breakdown.{format}` | GAS breakdown: one horizontal bar per annotation, sorted by GAS, split into the points given by each class (class share × sub-score), with the sub-score inside each segment and the GAS at the end |
-| `{prefix}_GAS_ranks.{format}`, `{prefix}_longest_isoform_GAS_ranks.{format}` | Rank table: each annotation is ranked by each class sub-score (Completeness, Precision, Accuracy; ties share the best rank), and the annotations are ordered by the sum of their three class ranks (lowest sum first; equal sums share the position and are listed by GAS). First column: overall position with the rank sum below it; then, for each class, a column with the class rank and sub-score, followed by one column per scored metric of the class with the rank of the annotation by that metric and its value below it (the metric's share of the GAS in the header). Ranks use the unrounded values, so two values shown equal (e.g. 100.00) can have different ranks; ranks are dense (1, 1, 2, ...: no rank is skipped after a tie). Cells are shaded by rank in the colour of the class (rank 1 darkest). The rank sum does not use the class shares (each class counts the same) |
+| `{prefix}_CAP.tsv`, `{prefix}_longest_isoform_CAP.tsv` | Score tables: one row per annotation, sorted by CAP score |
+| `{prefix}_CAP_weights.tsv`, `{prefix}_longest_isoform_CAP_weights.tsv` | Weights tables: one row per metric |
+| `{prefix}_CAP_breakdown.{format}`, `{prefix}_longest_isoform_CAP_breakdown.{format}` | CAP breakdown: side-by-side panels for the CAP score and each class sub-score (Completeness, Accuracy, Precision; class share of the CAP score in the panel title), one horizontal bar per annotation in each panel, sorted by CAP score; all bars start at 0 on the same 0-100 scale, value at the end of each bar |
+| `{prefix}_CAP_ranks.{format}`, `{prefix}_longest_isoform_CAP_ranks.{format}` | Rank table: each annotation is ranked by each class sub-score (Completeness, Accuracy, Precision; ties share the best rank), and the annotations are ordered by the sum of their three class ranks (lowest sum first; equal sums share the position and are listed by CAP score). First column: overall position with the rank sum below it; then, for each class, a column with the class rank and sub-score, followed by one column per scored metric of the class with the rank of the annotation by that metric and its value below it (the metric's share of the CAP score in the header). Ranks use the unrounded values, so two values shown equal (e.g. 100.00) can have different ranks; ranks are dense (1, 1, 2, ...: no rank is skipped after a tie). Cells are shaded by rank in the colour of the class (rank 1 darkest). The rank sum does not use the class shares (each class counts the same) |
 
 Columns of the score tables:
 
@@ -368,33 +368,33 @@ Columns of the score tables:
 | Species | Annotation (`Species` column of the input) |
 | Measured_transcripts | `all_transcripts` or `longest_isoform` |
 | Measured_transcripts_N | Transcripts on which the model-quality metrics are measured (all transcripts, or one per gene) |
-| GAS, GAS_rank | Global Annotation Score of the annotation and its rank in the table (1 = highest) |
-| Completeness / Precision / Accuracy score (share {S}%) | Class sub-scores (0-100, higher is better; a high precision score means few false positives), with the share of the GAS of each class in the column name. GAS = sum of share × sub-score |
+| CAP, CAP_rank | CAP score (Completeness, Accuracy, Precision) of the annotation and its rank in the table (1 = highest) |
+| Completeness / Accuracy / Precision score (share {S}%) | Class sub-scores (0-100, higher is better; a high precision score means few false positives), with the share of the CAP score of each class in the column name. CAP = sum of share × sub-score |
 | {metric} (%) | Value of each metric (radial axis) whose analysis was run, e.g. `SWISSPROT hits (%)`, `BUSCO complete eudicots_odb10 (%)` |
-| {metric} points (share {S}%) | Points of the GAS coming from that metric (share × value), with the metric's share in the column name; the points of an annotation add up to its GAS (±0.01 from rounding); share and points 0 if the metric is excluded |
+| {metric} points (share {S}%) | Points of the CAP score coming from that metric (share × value), with the metric's share in the column name; the points of an annotation add up to its CAP score (±0.01 from rounding); share and points 0 if the metric is excluded |
 
 Columns of the weights tables (the shares are the same for every annotation):
 
 | Column | Description |
 |---|---|
 | Metric | Metric, named as in the score table |
-| Class | Class of the metric: `completeness`, `precision` or `accuracy` |
+| Class | Class of the metric: `completeness`, `accuracy` or `precision` |
 | Role | Analysis it comes from (the role keys of `--weights` and `--exclude`) |
 | Measured_on | Transcripts used by this metric: `longest_isoform` always for BUSCO and OMArk |
 | Share_% | Share of the score given to the metric (`--weights`); 0 if excluded or missing |
 | Status | `scored`, `excluded` (`--exclude`) or `analysis missing` (not in the score table) |
 
-### Global Annotation Score (GAS)
-The GAS (0-100) is the weighted mean of the metrics drawn as radial axes: GAS = sum(share × metric), shares adding
+### CAP score (Completeness, Accuracy, Precision)
+The CAP score (0-100) is the weighted mean of the metrics drawn as radial axes: CAP = sum(share × metric), shares adding
 up to 100%. Every metric belongs to one class of error, and each class has its own sub-score (the share-weighted
-mean of its metrics):
+mean of its metrics). The name CAP gives the three classes, in the order used in the plots and tables:
 
 - **Completeness**: are the conserved gene families of the lineage present? (BUSCO, OMArk completeness). Only conserved genes are checked (e.g. 954-3,354 BUSCO genes, ~11,000 OMArk families for vertebrates), not lineage-specific ones
-- **Precision**: are the models real protein-coding genes, not spurious ORFs, TEs or contaminants? (DIAMOND homology, OMArk consistency, PSAURON, DeTEnGA)
 - **Accuracy**: are the models of real genes correctly built? (AGAT START/STOP, artifact introns, OMArk partial hits and fragments)
+- **Precision**: are the models real protein-coding genes, not spurious ORFs, TEs or contaminants? (DIAMOND homology, OMArk consistency, PSAURON, DeTEnGA)
 
 By default the three classes have the same share (33.33% each), split equally among the analyses of each class and
-then among the metrics of each analysis, so the GAS is the mean of the three sub-scores and no class or analysis weighs
+then among the metrics of each analysis, so the CAP score is the mean of the three sub-scores and no class or analysis weighs
 more because it has more metrics. Each BUSCO lineage and each homology database counts as an analysis of its own:
 with two BUSCO lineages and OMArk, each of the three completeness metrics has 11.11%; with Swiss-Prot and TrEMBL,
 each of the five precision metrics (OMArk consistency, DeTEnGA, the two databases, PSAURON) has 6.67%. `--weights` and
@@ -433,7 +433,7 @@ Running this script should generate a figure similar to this one:
 This figure is called GAQET plot and helps comparing multiple annotations. This plot has 2 levels:   
 
 - **Inner radar plot (the score)**:  
-  Represents the value of each metric of the Global Annotation Score, one radial axis per metric, for example, `No start/stop codon errors`. Higher percentages mean better. The axes are grouped in three shaded sectors, one per class (Completeness, Precision, Accuracy), labelled with the share of the GAS of the class (see [Global Annotation Score](#global-annotation-score-gas)). The radial axis starts at the lowest plotted value minus 10 (or `--radial_min`; the first label of the scale), so the radar area is not proportional to the score. The GAS of each annotation is given in the legend (`<annotation> (GAS)`, ranked by GAS, in two columns above 10 annotations); its three class sub-scores (Completeness, Precision, Accuracy) are in the breakdown plot and in the score table.
+  Represents the value of each metric of the CAP score, one radial axis per metric, for example, `No start/stop codon errors`. Higher percentages mean better. The axes are grouped in three shaded sectors, one per class (Completeness, Accuracy, Precision), labelled with the share of the CAP score of the class (see [CAP score](#cap-score-completeness-accuracy-precision)). The radial axis starts at the lowest plotted value minus 10 (or `--radial_min`; the first label of the scale), so the radar area is not proportional to the score. The CAP score of each annotation is given in the legend (`<annotation> (CAP)`, ranked by CAP score, in two columns above 10 annotations); its three class sub-scores (Completeness, Accuracy, Precision) are in the breakdown plot and in the score table.
 
 - **Outer Column sets (descriptors, not in the score)**:  
   Represent **in-depth annotation metrics**. Each of these bars sits next to the axis it describes. Percentages use an absolute scale (100% = full bar):  
