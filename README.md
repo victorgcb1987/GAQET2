@@ -408,7 +408,7 @@ short introns and, for proteins of known gene families only, truncated/split mod
 
 | Metric (axis) | Class | Role | Value | Measured on |
 |---|---|---|---|---|
-| {db} Homology Hits (DIAMOND), one per database | precision | homology | `ProteinsWith{db}Hits (%)` | model quality: all transcripts / longest isoform |
+| {db} Homology Hits (DIAMOND), one per database | precision | homology | `ProteinsWith{db}Hits (%)`: proteins with a DIAMOND hit of e-value < 1e-20 | model quality: all transcripts / longest isoform |
 | Proteins fitting their Taxonomic rank (OMARK) | precision | omark | consistent proteins (%) | longest isoform of each gene (always) |
 | {lineage} Completeness (BUSCO), one per lineage | completeness | busco | Complete (%) | longest isoform of each gene (always) |
 | Proteins with non-TE Pfam domains and no TE mRNA signal (DeTEnGA) | precision | detenga | PcpM0 (%): only non-TE Pfam domains (e-value ≤ 0.005) and no TE signal in the mRNA (TEsorter); transcripts with no Pfam hit, TE evidence or not analysed (invalid_CDS, with_Ns, longer_than_100kb) count against it | model quality: all transcripts / longest isoform |

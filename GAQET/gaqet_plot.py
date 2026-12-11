@@ -12,13 +12,14 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import re
 import sys
+import textwrap
 
 from argparse import RawTextHelpFormatter
 from matplotlib.patches import Wedge, Rectangle
 from pathlib import Path
 
 
-VERSION = "v2.0.1"
+VERSION = "v2.1.0"
 
 # Use a sans-serif font family throughout, suitable for publication figures
 plt.rcParams["font.family"] = "sans-serif"
@@ -643,6 +644,7 @@ def plot_breakdown(df_metrics, shares, out_path, image_format, measured):
 
 RANK_SUM_COLOR = "#4d4d4d"   # neutral: the overall column is not one class
 RANK_TEXT_DARK, RANK_TEXT_LIGHT = "#1a1a1a", "#ffffff"
+RANK_HEADER_WIDTH = 16   # characters per line of a metric header in the rank plot (column width 1.3 in, 8 pt)
 
 
 def plot_ranks(df_metrics, shares, out_path, image_format, measured, metric_labels=None):
@@ -680,6 +682,8 @@ def plot_ranks(df_metrics, shares, out_path, image_format, measured, metric_labe
         for metric in [m for m in shares if metric_class(m) == c]:
             values = pd.to_numeric(ranked[metric], errors="coerce")
             header = metric_labels.get(metric) or metric_column_name(metric).replace(" (%)", "")
+            # re-wrap the radar label to the column width, so neighbouring headers do not overlap
+            header = textwrap.fill(" ".join(header.split()), width=RANK_HEADER_WIDTH, break_long_words=False)
             columns.append(("{}\n({:.1f}%)".format(header, shares[metric] * 100), values,
                             values.rank(ascending=False, method="dense"), "{:.2f}",
                             CLASS_COLORS[c], True, x))
@@ -862,7 +866,6 @@ def make_plot(df, arguments, measured, measured_column="Transcript_Models (N)", 
 
     # OMArk
     try:
-        df["Proteins fitting their Taxonomic rank (OMARK)"] = df["OMArk Species Composition"].str.extract(r":\s*([\d.]+)%").astype(float)
         df["OMARK_S"] = df["OMArk Completeness Results"].str.extract(r"S:([\d.]+)%").astype(float)
         df["OMARK_D"] = df["OMArk Completeness Results"].str.extract(r"D:([\d.]+)%").astype(float)
         df["OMARK_M"] = df["OMArk Completeness Results"].str.extract(r"M:([\d.]+)%").astype(float)
@@ -872,6 +875,10 @@ def make_plot(df, arguments, measured, measured_column="Transcript_Models (N)", 
         placed = consistency["cons"] + consistency["inco"] + consistency["cont"]
         for key in ("cons", "inco", "cont", "unkn"):
             df["OMARK_{}".format(key)] = consistency[key]
+        # consistency metric: proteins placed in gene families of the expected lineage (Cons, % of the
+        # proteome). Not "OMArk Species Composition": it adds the inconsistent proteins and, when OMArk
+        # detects more than one species, lists one share per species
+        df["Proteins fitting their Taxonomic rank (OMARK)"] = consistency["cons"]
         # partial and fragmented proteins as % of the placed proteins
         df["OMARK_partial_placed"] = 100 * consistency["partial"] / placed
         df["OMARK_fragmented_placed"] = 100 * consistency["fragmented"] / placed
