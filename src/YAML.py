@@ -30,31 +30,6 @@ def check_required_inputs(yaml):
         errors = [BULLET_OK + "All required inputs are present"]
     return errors
 
-def check_required_reviewer_inputs(yaml):
-    errors = []
-    required_inputs = ["Assembly", "Annotation"]
-    if "Species" not in yaml:
-        errors.append(BULLET_FIX + "Field {} is required".format("ID"))
-    elif not yaml["Species"]:
-        errors.append(BULLET_FIX + "Field {} is empty".format("ID"))
-    for input in required_inputs:
-        if input not in yaml:
-            errors.append(BULLET_FIX + "Field {} is required".format(input))
-        else:
-            path = Path(yaml[input])
-            if not path.is_file():
-                errors.append(BULLET_FIX + "Path for field {} doesn't exists: {}".format(input, str(path)))
-    if "Basedir" not in yaml:
-        errors.append(BULLET_FIX + "Field {} is required".format("Basedir"))
-    else:
-        path = Path(yaml[input])
-        if not path.is_dir():
-            errors.append(BULLET_FIX + "Path for field {} doesn't exists: {}".format(input, str(path)))
-    if len(errors) == 0:
-        errors = [BULLET_OK + "All required inputs are present"]
-    return errors
-
-
 def check_busco_lineages(yaml):
     errors = []
     available_lineages = [lineage.split()[0].split(".")[0] for lineage in open(BUSCO_LINEAGES)]
@@ -143,18 +118,18 @@ def check_OMARK_db(yaml):
 def check_detenga_db(yaml):
     errors = []
     not_defined = False
-    if "OMARK_db" not in yaml:
+    if "DETENGA_db" not in yaml:
         not_defined = True
     elif not yaml["DETENGA_db"]:
         not_defined = True
     if not_defined:
-        return [BULLET_FIX + "DETENGA_db field is not defined"]
+        return [BULLET_FIX + "DETENGA_db field (TEsorter database) is not defined"]
     else:
         detenga_dbs = ["rexdb-plant", "rexdb-metazoa", "rexdb"]
         if yaml["DETENGA_db"] not in detenga_dbs:
-            errors.append(BULLET_FIX + "DETENGA_db database {} doesn't exists. Available options are {}".format(yaml["DETENGA_db"], ",".join(detenga_dbs)))
+            errors.append(BULLET_FIX + "DETENGA_db (TEsorter database) {} doesn't exists. Available options are {}".format(yaml["DETENGA_db"], ",".join(detenga_dbs)))
     if len(errors) == 0:
-        errors = [BULLET_OK +  "DETENGA_db {} found".format(yaml["DETENGA_db"])]
+        errors = [BULLET_OK +  "DETENGA_db (TEsorter database) {} found; TE Pfam list: TE_pfams_a_priori_GAQET.txt".format(yaml["DETENGA_db"])]
     return errors
 
 
@@ -179,12 +154,4 @@ def report_yaml_file(yaml):
         if "PROTHOMOLOGY" in yaml["Analysis"]:
             report += [HEADER + "Checking if protein databases exists" + HEADER]
             report += check_prothomology_dbs(yaml)
-    return "\n".join(report)
-
-
-def report_yaml_reviewer_file(yaml):
-    report = []
-    report += [HEADER + "Checking if all required inputs are present" + HEADER]
-    report += check_required_reviewer_inputs(yaml)
-    report += [HEADER + "Checking if all analysis are valid" + HEADER]
     return "\n".join(report)

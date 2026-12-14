@@ -1,4 +1,7 @@
-#Obtained by running interproscan on rexdb protein database, Viridiplantae 4.0
+#Reference only: DeTEnGA does not use this file (it uses TE_pfams_a_priori_GAQET.txt for every DETENGA_db).
+#Pfam families found by InterProScan on the Viridiplantae REXdb protein database; the REXdb version is not recorded
+#reliably (file name: 2.0; earlier header: 4.0). The REXdb bundled with TEsorter 1.4.7, used by GAQET for the mRNA step, is
+#Viridiplantae v3.0 and Metazoa v3.
 PF00075 RNase H
 PF00077 Retroviral aspartyl protease
 PF00078 Reverse transcriptase (RNA-dependent DNA polymerase)

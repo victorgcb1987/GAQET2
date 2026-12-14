@@ -6,15 +6,16 @@ from Bio import SeqIO
 from pathlib import Path
 
 from src.detenga_parsers import (get_pfams_from_interpro_query, parse_TEsort_output, 
-                         classify_pfams, create_summary, write_summary, get_pfams_from_db)
+                         classify_pfams, create_summary, write_summary, get_pfams_from_db,
+                         get_transcript_ids)
 
 from importlib.resources import files
 
 import subprocess
 
-REXDB_PFAMS = {"rexdb-plant": Path(files('GAQET').joinpath("docs/Viridiplantae_2.0_pfams.txt")),
-               "rexdb-metazoa": Path(files('GAQET').joinpath("docs/Metazoa_3.1_pfams.txt")),
-               "rexdb": Path(files('GAQET').joinpath("docs/Combined_pfams.txt"))}
+# TE-related Pfam families (Pfam-A 38.2, a priori rules on name/description plus published evidence), used with
+# every DETENGA_db; the REXdb-derived lists (docs/*_pfams.txt) are kept for reference only
+TE_PFAMS = Path(files('GAQET').joinpath("docs/TE_pfams_a_priori_GAQET.txt"))
 
 
 EXCLUDE = ["AntiFam", "CDD", "Coils", "FunFam",
@@ -25,7 +26,9 @@ EXCLUDE = ["AntiFam", "CDD", "Coils", "FunFam",
                "SUPERFAMILY"]
 
 
-def run_detenga(config, protein_sequences, mrna_sequences):
+def run_detenga(config, protein_sequences, mrna_sequences, excluded=None):
+    """excluded: coding transcripts left out of protein_sequences by gffread -J (no START, no STOP or
+    an in-frame STOP); they are reported as invalid_CDS so that every coding transcript has a status."""
     report = {"TEsorter": {}, "Stop codons removed": {},
               "InterproScan": {}, "classify_interpro": {},
               "classify_tesorter": {}, "create_summary": {}}
@@ -54,7 +57,7 @@ def run_detenga(config, protein_sequences, mrna_sequences):
     if sequences_removed_Ns:
         msg = "Warning: the following sequences have Ns in the sequence and has been removed from TEsorter analysis:\n {}\n".format("\n".join(sequences_removed_Ns))
     if sequences_removed_length:
-         msg = "Warning: the following sequences have more than 100k residues has been removed from TEsorter analysis:\n {}\n".format("\n".join(sequences_removed_length))
+         msg += "Warning: the following sequences have more than 100k residues has been removed from TEsorter analysis:\n {}\n".format("\n".join(sequences_removed_length))
 
     base_dir = Path(os.getcwd())
     tesorter_outfile = outdir / "{}.{}.cls.tsv".format(filtered_mRNA_outfile.name, config["DETENGA_db"])
@@ -153,10 +156,10 @@ def run_detenga(config, protein_sequences, mrna_sequences):
          
     try:
         with open(report["InterproScan"]["outfile"]) as interpro_fhand:
-            TE_pfams = get_pfams_from_db(REXDB_PFAMS[config["DETENGA_db"]])
+            TE_pfams = get_pfams_from_db(TE_PFAMS)
             intepro_pfams = get_pfams_from_interpro_query(interpro_fhand)
             classified_pfams = classify_pfams(intepro_pfams, TE_pfams)
-            msg = "DeTEnGA Parse Interpro step run succesfully"
+            msg = "DeTEnGA Parse Interpro step run succesfully ({} TE Pfams from {})".format(len(TE_pfams), TE_PFAMS.name)
     except Exception as error:
         msg = "DeTEnGA Parse Interpro step Failed: \n {}".format(error)
     report["classify_interpro"] = {"command": "",
@@ -164,7 +167,11 @@ def run_detenga(config, protein_sequences, mrna_sequences):
                                    "outfile": ""}
     outfile = outdir / "{}_TE_summary.csv".format(config["ID"])
     try:
-        te_summary = create_summary(classified_pfams, te_sorter_output)
+        te_summary = create_summary(classified_pfams, te_sorter_output,
+                                        all_transcripts=get_transcript_ids(stop_codons_outfile),
+                                        not_analyzed={"with_Ns": sequences_removed_Ns,
+                                                      "longer_than_100kb": sequences_removed_length,
+                                                      "invalid_CDS": list(excluded or [])})
         with open(outfile, "w") as out_fhand:
             write_summary(te_summary, out_fhand)
             msg = "DeTEnGA create summary step done"

@@ -14,11 +14,16 @@ BUSCO_lineages:
   -  embryophyta_odb10
 OMARK_taxid: ""
 OMARK_db: ""
+# REXdb database of the TEsorter (mRNA) step of DeTEnGA: rexdb-plant, rexdb-metazoa or rexdb (plant + metazoa).
+# The TE Pfam list of the protein step is always GAQET/docs/TE_pfams_a_priori_GAQET.txt, whatever this value.
 DETENGA_db: "rexdb-plant"
 PROTHOMOLOGY_tags:
   - TREMBL: ""
   - SWISSPROT: ""
-# Optional: intron length (bp) threshold used to compute the
-# "% Introns < {Intron_Threshold}bp (AGAT)" metric. Defaults to 100 if omitted.
-Intron_Threshold: 100
+# Optional: intron length limits (bp), they depend on the lineage. They give two metrics:
+# "% Introns <= {Intron_Artifact_Threshold}bp (potential artifacts)": introns this long or shorter
+# "% Introns <= {Intron_Floor_Threshold}bp (floor)": introns this long or shorter (includes the previous ones)
+# Default if omitted: 30 and 50.
+Intron_Artifact_Threshold: 30
+Intron_Floor_Threshold: 50
 Threads: 1
