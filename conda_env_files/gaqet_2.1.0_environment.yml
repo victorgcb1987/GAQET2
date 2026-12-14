@@ -75,7 +75,7 @@ dependencies:
   - freetype=2.13.3=ha770c72_1
   - fribidi=1.0.10=h36c2ea0_0
   - fsspec=2025.7.0=pyhd8ed1ab_0
-  - gaqet=1.16.3=py_0
+  - gaqet=2.1.0=py_0
   - gawk=5.3.1=hcd3d067_0
   - gcc_impl_linux-64=15.1.0=h4393ad2_3
   - gettext=0.25.1=h3f43e3d_1
